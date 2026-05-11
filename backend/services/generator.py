@@ -1,11 +1,11 @@
-﻿import asyncio
+import asyncio
 import logging
 
 from sqlmodel import Session, select
-from ..database import engine
-from ..models import Job, Thumbnail
-from .openai_service import generate_thumbnail
-from .imagekit_service import upload_file
+from database import engine
+from models import Job, Thumbnail, JobStatus, ThumbnailStatus
+from services.openai_service import generate_thumbnail
+from services.imagekit_service import upload_file
 
 logger = logging.getLogger(__name__)
 
@@ -25,32 +25,47 @@ async def generate_single_thumbnail(thumbnail_id: str, prompt: str, headshot_url
     # DB mark -> generating
     with Session(engine) as session:
         thumb = session.get(Thumbnail, thumbnail_id)
-        thumb.status = "generating"
+        if not thumb:
+            logger.error(f"Thumbnail {thumbnail_id} not found in database.")
+            return
+        thumb.status = ThumbnailStatus.GENERATING
         style_name = thumb.style_name
+        job_id = thumb.job_id
         session.add(thumb)
         session.commit()
+
+    if style_name not in STYLES:
+        error_msg = f"Unknown style name: {style_name}"
+        logger.error(error_msg)
+        with Session(engine) as session:
+            thumb = session.get(Thumbnail, thumbnail_id)
+            thumb.status = ThumbnailStatus.FAILED
+            thumb.error_message = error_msg
+            session.add(thumb)
+            session.commit()
+        return
 
     style_prompt = STYLES[style_name]
 
     # AI call
     try: 
+        logger.info(f"Generating image for thumbnail {thumbnail_id} with style {style_name}...")
         image_bytes = await generate_thumbnail(prompt, style_prompt, headshot_url)
-        with Session(engine) as session:
-            thumb = session.get(Thumbnail, thumbnail_id)
-            job_id = thumb.job_id
-    
-    # upload this imagekit
+        
+        # upload this imagekit
+        logger.info(f"Uploading thumbnail {thumbnail_id} to ImageKit...")
         url = upload_file(
                 files_bytes=image_bytes,
                 file_name=f"{thumbnail_id}.png",
                 folder=f"thumbnails/{job_id}/",
                 content_type="image/png"
             )
-    # DB call save the url + mark uploaded
+
+        # DB call save the url + mark uploaded
         with Session(engine) as session:
             thumb = session.get(Thumbnail, thumbnail_id)
             thumb.url = url
-            thumb.status = "uploaded"
+            thumb.status = ThumbnailStatus.UPLOADED
             session.add(thumb)
             session.commit()
         logger.info(f"Thumbnail {thumbnail_id} generated and uploaded successfully.")
@@ -58,28 +73,41 @@ async def generate_single_thumbnail(thumbnail_id: str, prompt: str, headshot_url
         logger.error(f"Error occurred while generating thumbnail {thumbnail_id}: {e}")
         with Session(engine) as session:
             thumb = session.get(Thumbnail, thumbnail_id)
-            thumb.status = "failed"
-            thumb.error_message = str(e)[:500]
-            session.add(thumb)
-            session.commit()
+            if thumb:
+                thumb.status = ThumbnailStatus.FAILED
+                thumb.error_message = str(e)[:500]
+                session.add(thumb)
+                session.commit()
 
 
 async def process_job(job_id: str):
-    # mark job as processing
-    # fetch all thumbnails for this job
-    # start one worker for each thumbnail
-    # wait for all workers to finish
-    # mark job as completed/failed
+    logger.info(f"Processing job {job_id}...")
+    
     with Session(engine) as session:
         job = session.get(Job, job_id)
-        job.status = "processing"
+        if not job:
+            logger.error(f"Job {job_id} not found.")
+            return
+        
+        job.status = JobStatus.PROCESSING
         prompt = job.prompt
         headshot_url = job.headshot_url
         session.add(job)
         session.commit()
-        thumbnails = session.exec(select(Thumbnail).where(Thumbnail.job_id == job_id)).all()
+        
+        # Refresh to get thumbnails
+        session.refresh(job)
+        thumbnails = job.thumbnails
+        thumbnails_ids = [t.id for t in thumbnails]
 
-    thumbnails_ids = [t.id for t in thumbnails]
+    if not thumbnails_ids:
+        logger.warning(f"No thumbnails found for job {job_id}.")
+        with Session(engine) as session:
+            job = session.get(Job, job_id)
+            job.status = JobStatus.COMPLETED
+            session.add(job)
+            session.commit()
+        return
 
     tasks = [
         generate_single_thumbnail(tid, prompt, headshot_url)
@@ -89,9 +117,20 @@ async def process_job(job_id: str):
     await asyncio.gather(*tasks, return_exceptions=True)
 
     with Session(engine) as session:
-        thumbnails = session.exec(select(Thumbnail).where(Thumbnail.job_id == job_id)).all()
-        all_failed = all(t.status == "failed" for t in thumbnails)
         job = session.get(Job, job_id)
-        job.status = "failed" if all_failed else "completed"
+        if not job:
+            return
+            
+        # Check all thumbnails status
+        thumbnails = session.exec(select(Thumbnail).where(Thumbnail.job_id == job_id)).all()
+        all_failed = all(t.status == ThumbnailStatus.FAILED for t in thumbnails)
+        some_failed = any(t.status == ThumbnailStatus.FAILED for t in thumbnails)
+        
+        if all_failed:
+            job.status = JobStatus.FAILED
+        else:
+            job.status = JobStatus.COMPLETED
+            
         session.add(job)
         session.commit()
+        logger.info(f"Job {job_id} finished with status: {job.status}")

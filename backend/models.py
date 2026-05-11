@@ -1,3 +1,4 @@
+from enum import Enum
 from datetime import datetime, timezone
 from typing import Optional, List
 from uuid import uuid4
@@ -6,6 +7,22 @@ from uuid import uuid4
 from sqlmodel import Field, SQLModel, Relationship
 
 
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    USER = "user"
+
+class JobStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+class ThumbnailStatus(str, Enum):
+    PENDING = "pending"
+    GENERATING = "generating"
+    UPLOADED = "uploaded"
+    FAILED = "failed"
+
 def _uuid():
     return str(uuid4())
 
@@ -13,11 +30,27 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+class User(SQLModel, table=True):
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    username: str = Field(index=True, unique=True)
+    email: str = Field(index=True, unique=True)
+    hashed_password: str
+    first_name: Optional[str] = Field(default=None)
+    last_name: Optional[str] = Field(default=None)
+    gender: Optional[str] = Field(default=None)
+    age: Optional[int] = Field(default=None, ge=0)
+    role: UserRole = Field(default=UserRole.USER)
+    credits: int = Field(default=2, ge=0)
+    created_at: datetime = Field(default_factory=_now)
+
+    jobs: List["Job"] = Relationship(back_populates="user")
+
+
 class Thumbnail(SQLModel, table=True):
     id: str = Field(default_factory= _uuid, primary_key=True)
     job_id: str = Field(foreign_key="job.id")
     style_name: str = Field(default="")
-    status: str = Field(default= "pending")
+    status: ThumbnailStatus = Field(default=ThumbnailStatus.PENDING)
     url: Optional[str] = Field(default=None)
     error_message: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory= _now)
@@ -28,11 +61,13 @@ class Thumbnail(SQLModel, table=True):
 
 class Job(SQLModel, table=True):
     id: str = Field(default_factory= _uuid, primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
     prompt: str = Field(default="")
     num_thumbnails: int = Field(default=1, ge=1, le=10)
     headshot_url: str = Field(default="")
-    status: str = Field(default="pending")
+    status: JobStatus = Field(default=JobStatus.PENDING)
     created_at: datetime = Field(default_factory= _now)
 
+    user: Optional[User] = Relationship(back_populates="jobs")
     thumbnails: List[Thumbnail] = Relationship(back_populates="job")
 

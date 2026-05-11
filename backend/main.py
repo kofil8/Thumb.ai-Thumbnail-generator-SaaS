@@ -1,17 +1,28 @@
 ﻿import logging
+import sys
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import create_tables
-from .routes import router
+from database import create_tables
+from routes import router
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logging.info("Starting up...")
+    logger.info("Starting up Thumbnail Generator API...")
     create_tables()
     yield
-    logging.info("Shutting down...")
+    logger.info("Shutting down Thumbnail Generator API...")
 
 app = FastAPI(
     title="Thumbnail Generator API",
@@ -19,6 +30,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+@app.get("/")
+async def health_check():
+    return {"status": "healthy"}
 
 app.add_middleware(
     CORSMiddleware,

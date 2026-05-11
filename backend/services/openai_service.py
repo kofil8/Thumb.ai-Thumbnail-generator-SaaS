@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 from openai import AsyncOpenAI
 
-from ..config import (
+from config import (
     OPEN_API_KEY,
     OPENAI_IMAGE_BACKGROUND,
     OPENAI_IMAGE_MODEL,

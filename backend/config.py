@@ -27,4 +27,9 @@ IMAGEKIT_PRIVATE_KEY = os.getenv("IMAGEKIT_PRIVATE_KEY", "")
 IMAGEKIT_PUBLIC_KEY = os.getenv("IMAGEKIT_PUBLIC_KEY", "")
 IMAGEKIT_URL_ENDPOINT = os.getenv("IMAGEKIT_URL_ENDPOINT", "")
 
-DATABASE_URL = "sqlite:///./thumbnails.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:kofil@localhost:5432/thumbnail-maker")
+
+# JWT Settings
+SECRET_KEY = os.getenv("SECRET_KEY", '')
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 1 day

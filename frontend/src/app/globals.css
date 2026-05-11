@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f9fc;
+  --foreground: #0e1726;
+  --card: #ffffff;
+  --card-foreground: #0e1726;
+  --popover: #ffffff;
+  --popover-foreground: #0e1726;
+  --primary: #0891b2;
+  --primary-foreground: #f8feff;
+  --secondary: #ecfeff;
+  --secondary-foreground: #164e63;
+  --muted: #eef3f8;
+  --muted-foreground: #64748b;
+  --accent: #d9f99d;
+  --accent-foreground: #1a2e05;
+  --destructive: #e11d48;
+  --destructive-foreground: #fff1f2;
+  --border: #dbe4ee;
+  --input: #cbd5e1;
+  --ring: #06b6d4;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --surface: #f0f7fb;
+  --radius: 8px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --shadow-soft: 0 18px 50px -28px rgb(15 23 42 / 0.35);
+  --shadow-panel: 0 12px 32px -24px rgb(15 23 42 / 0.45);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 0%, rgb(6 182 212 / 0.14), transparent 30rem),
+    radial-gradient(circle at 88% 8%, rgb(217 249 157 / 0.35), transparent 26rem),
+    linear-gradient(180deg, #fbfdff 0%, var(--background) 42%, #f4f8fb 100%);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(217 249 157 / 0.9);
+  color: #0e1726;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+}
+
+.studio-grid {
+  background-image:
+    linear-gradient(rgb(8 145 178 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(8 145 178 / 0.07) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, black, transparent 72%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
