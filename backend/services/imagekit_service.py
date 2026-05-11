@@ -1,5 +1,5 @@
 from imagekitio import ImageKit
-from config import IMAGEKIT_PRIVATE_KEY
+from ..config import IMAGEKIT_PRIVATE_KEY
 
 imagekit = ImageKit(private_key=IMAGEKIT_PRIVATE_KEY)
 
