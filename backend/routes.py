@@ -90,7 +90,7 @@ async def create_job(request: CreateJobRequest, session: Session = Depends(get_s
     return CreateJobResponse(job_id=job.id)
 
 @router.get("/jobs/{job_id}", response_model=JobResponse)
-def get_job(job_id: int, session: Session = Depends(get_session)):
+def get_job(job_id: str, session: Session = Depends(get_session)):
     job = session.get(Job, job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -122,7 +122,6 @@ def get_job(job_id: int, session: Session = Depends(get_session)):
 @router.get("/jobs/{job_id}/stream")
 async def stream_job(job_id: str):
     async def event_generator():
-        from .database import engine
         sent_thumbnails = set()
 
         while True:

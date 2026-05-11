@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import logging
 
 from sqlmodel import Session, select
@@ -58,7 +58,7 @@ async def generate_single_thumbnail(thumbnail_id: str, prompt: str, headshot_url
         logger.error(f"Error occurred while generating thumbnail {thumbnail_id}: {e}")
         with Session(engine) as session:
             thumb = session.get(Thumbnail, thumbnail_id)
-            thumb.status = "error"
+            thumb.status = "failed"
             thumb.error_message = str(e)[:500]
             session.add(thumb)
             session.commit()
@@ -77,8 +77,7 @@ async def process_job(job_id: str):
         headshot_url = job.headshot_url
         session.add(job)
         session.commit()
-    
-    thumbnails = session.exec(select(Thumbnail).where(Thumbnail.job_id == job_id)).all()
+        thumbnails = session.exec(select(Thumbnail).where(Thumbnail.job_id == job_id)).all()
 
     thumbnails_ids = [t.id for t in thumbnails]
 
