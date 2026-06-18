@@ -1,85 +1,47 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type React from "react";
+import Link from "next/link";
+import { AlertCircle, CreditCard, ImagePlus, Sparkles, WandSparkles } from "lucide-react";
+
+import { CreditMeter } from "@/components/credit-meter";
+import { GenerationQueue } from "@/components/generation-queue";
 import { Navbar } from "@/components/navbar";
+import { StudioBriefForm } from "@/components/studio-brief-form";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import api from "@/lib/api";
-import {
-  AlertCircle,
-  CheckCircle2,
-  CreditCard,
-  Download,
-  Image as ImageIcon,
-  Loader2,
-  Sparkles,
-  Upload,
-  WandSparkles,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { fallbackStyles } from "@/lib/product";
+import type { Job, StudioBrief, StyleOption, Thumbnail } from "@/lib/types";
 
-interface Thumbnail {
-  id: string;
-  style_name: string;
-  status: string;
-  url?: string;
-  error_message?: string;
-  variants?: Record<string, string>;
-}
-
-interface Job {
-  id: string;
-  prompt: string;
-  status: string;
-  headshot_url: string;
-  num_thumbnails?: number;
-  thumbnails: Thumbnail[];
-}
-
-function statusClass(status: string) {
-  if (status === "uploaded" || status === "completed")
-    return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (status === "failed") return "bg-rose-50 text-rose-700 border-rose-200";
-  if (status === "processing" || status === "generating")
-    return "bg-cyan-50 text-cyan-700 border-cyan-200";
-  return "bg-slate-50 text-slate-600 border-slate-200";
-}
-
-function labelForStatus(status: string) {
-  if (status === "uploaded") return "Ready";
-  return status.charAt(0).toUpperCase() + status.slice(1);
-}
+const defaultBrief: StudioBrief = {
+  topic: "",
+  title_text: "",
+  audience: "",
+  emotion: "",
+  color_mood: "",
+  platform: "youtube",
+  selected_styles: ["bold_dramatic", "vibrant_energetic", "clean_minimal"],
+  headshot_url: "",
+};
 
 export default function DashboardPage() {
   const { user, refreshUser } = useAuth();
-  const [prompt, setPrompt] = useState("");
+  const [brief, setBrief] = useState<StudioBrief>(defaultBrief);
+  const [styles, setStyles] = useState<StyleOption[]>(fallbackStyles);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [headshotUrl, setHeadshotUrl] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const credits = user?.credits || 0;
-  const canGenerate = Boolean(
-    prompt.trim() && headshotUrl && credits > 0 && !creating,
-  );
-
-  const activeJobs = useMemo(
-    () =>
-      jobs.filter((job) => ["pending", "processing"].includes(job.status))
-        .length,
-    [jobs],
-  );
+  const planName = user?.plan_name || "free";
+  const activeJobs = useMemo(() => jobs.filter((job) => ["pending", "processing"].includes(job.status)).length, [jobs]);
 
   const fetchJobs = useCallback(async () => {
     try {
@@ -96,24 +58,22 @@ export default function DashboardPage() {
     let cancelled = false;
 
     api
-      .get("/api/jobs")
+      .get("/api/styles")
       .then((response) => {
-        if (!cancelled) setJobs(response.data);
+        if (!cancelled) setStyles(response.data);
       })
       .catch((error) => {
-        console.error("Failed to fetch jobs", error);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        console.error("Failed to fetch styles", error);
       });
 
+    void Promise.resolve().then(fetchJobs);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchJobs]);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  async function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
     if (!file) return;
 
     setUploading(true);
@@ -123,381 +83,156 @@ export default function DashboardPage() {
 
     try {
       const response = await api.post("/api/upload-headshot", formData);
-      setHeadshotUrl(response.data.url);
+      setBrief((current) => ({ ...current, headshot_url: response.data.url }));
     } catch (error) {
       const detail =
         typeof error === "object" && error !== null && "response" in error
-          ? (error as { response?: { data?: { detail?: string } } }).response
-              ?.data?.detail
+          ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail
           : null;
-      setUploadError(
-        detail || "Upload failed. Try a different image under 5MB.",
-      );
+      setUploadError(detail || "Upload failed. Try a different image under 5MB.");
     } finally {
       setUploading(false);
-      e.target.value = "";
+      event.target.value = "";
     }
-  };
+  }
 
-  const listenToJob = (jobId: string) => {
+  function listenToJob(jobId: string) {
     const token = localStorage.getItem("token");
-    const eventSource = new EventSource(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001"}/api/jobs/${jobId}/stream?token=${token}`,
-    );
+    const eventSource = new EventSource(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001"}/api/jobs/${jobId}/stream?token=${token}`);
 
-    eventSource.addEventListener("thumbnail_success", (e) => {
-      const data = JSON.parse(e.data) as Thumbnail;
-      setJobs((prev) =>
-        prev.map((job) =>
+    function updateThumbnail(data: Thumbnail) {
+      setJobs((previous) =>
+        previous.map((job) =>
           job.id === jobId
             ? {
                 ...job,
-                thumbnails: job.thumbnails.map((thumb) =>
-                  thumb.id === data.id ? data : thumb,
-                ),
+                thumbnails: job.thumbnails.map((thumbnail) => (thumbnail.id === data.id ? { ...thumbnail, ...data } : thumbnail)),
               }
             : job,
         ),
       );
-    });
+    }
 
-    eventSource.addEventListener("thumbnail_failed", (e) => {
-      const data = JSON.parse(e.data) as Thumbnail;
-      setJobs((prev) =>
-        prev.map((job) =>
-          job.id === jobId
-            ? {
-                ...job,
-                thumbnails: job.thumbnails.map((thumb) =>
-                  thumb.id === data.id ? data : thumb,
-                ),
-              }
-            : job,
-        ),
-      );
-    });
-
+    eventSource.addEventListener("thumbnail_success", (event) => updateThumbnail(JSON.parse(event.data) as Thumbnail));
+    eventSource.addEventListener("thumbnail_failed", (event) => updateThumbnail(JSON.parse(event.data) as Thumbnail));
     eventSource.addEventListener("job_complete", () => {
       eventSource.close();
       fetchJobs();
     });
-
-    eventSource.addEventListener("error", (e) => {
-      console.error("SSE Error", e);
+    eventSource.addEventListener("error", (event) => {
+      console.error("SSE Error", event);
       eventSource.close();
     });
-  };
+  }
 
-  const createJob = async () => {
-    if (!canGenerate) return;
+  async function createJob() {
+    if (!brief.topic.trim() || !brief.headshot_url || brief.selected_styles.length !== 3 || credits < 1 || creating) return;
+
     setCreating(true);
     setCreateError(null);
     try {
       const response = await api.post("/api/jobs", {
-        prompt: prompt.trim(),
-        num_thumbnails: 3,
-        headshot_url: headshotUrl,
+        topic: brief.topic.trim(),
+        title_text: brief.title_text.trim() || null,
+        audience: brief.audience.trim() || null,
+        emotion: brief.emotion.trim() || null,
+        color_mood: brief.color_mood.trim() || null,
+        platform: brief.platform,
+        selected_styles: brief.selected_styles,
+        headshot_url: brief.headshot_url,
       });
-      setPrompt("");
-      setHeadshotUrl("");
+      setBrief({ ...defaultBrief, selected_styles: brief.selected_styles });
       await refreshUser();
       await fetchJobs();
       listenToJob(response.data.job_id);
     } catch (error) {
       const detail =
         typeof error === "object" && error !== null && "response" in error
-          ? (error as { response?: { data?: { detail?: string } } }).response
-              ?.data?.detail
+          ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail
           : null;
-      setCreateError(
-        detail || "Generation could not be started. Please try again.",
-      );
+      setCreateError(detail || "Generation could not be started. Please try again.");
     } finally {
       setCreating(false);
     }
-  };
+  }
+
+  async function deleteJob(jobId: string) {
+    try {
+      await api.delete(`/api/jobs/${jobId}`);
+      setJobs((previous) => previous.filter((job) => job.id !== jobId));
+    } catch (error) {
+      console.error("Failed to delete job", error);
+    }
+  }
 
   return (
-    <div className='flex min-h-screen flex-col'>
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className='flex-1 px-4 py-8 md:py-10'>
-        <div className='container mx-auto'>
-          <div className='mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between'>
+      <main className="flex-1 px-4 py-6 md:py-8">
+        <div className="container mx-auto">
+          <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
-              <div className='mb-3 inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-semibold text-primary shadow-sm'>
-                <Sparkles className='size-4' />
+              <Badge className="mb-3">
+                <Sparkles className="size-3.5" />
                 Creator studio
-              </div>
-              <h1 className='text-4xl font-black tracking-tight md:text-5xl'>
-                Generate your next thumbnail set.
-              </h1>
-              <p className='mt-3 max-w-2xl text-muted-foreground'>
-                Upload a reference image, describe the idea, and monitor every
-                generated variant in one workspace.
-              </p>
+              </Badge>
+              <h1 className="text-4xl font-black tracking-tight md:text-5xl">Generate your next thumbnail set.</h1>
+              <p className="mt-3 max-w-2xl text-muted-foreground">Build a stronger brief, choose three directions, and watch every variant land in your review queue.</p>
             </div>
-            <div className='grid grid-cols-2 gap-3 sm:min-w-72'>
-              <div className='rounded-lg border bg-card p-4 shadow-panel'>
-                <div className='flex items-center gap-2 text-sm font-semibold text-muted-foreground'>
-                  <CreditCard className='size-4 text-primary' />
-                  Credits
-                </div>
-                <p className='mt-2 text-3xl font-black'>{credits}</p>
-              </div>
-              <div className='rounded-lg border bg-card p-4 shadow-panel'>
-                <div className='flex items-center gap-2 text-sm font-semibold text-muted-foreground'>
-                  <WandSparkles className='size-4 text-primary' />
+            <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[520px]">
+              <CreditMeter credits={credits} planName={planName} compact />
+              <div className="rounded-md border bg-card px-3 py-2 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-black uppercase text-muted-foreground">
+                  <WandSparkles className="size-4 text-primary" />
                   Active
                 </div>
-                <p className='mt-2 text-3xl font-black'>{activeJobs}</p>
+                <p className="mt-1 text-2xl font-black">{activeJobs}</p>
               </div>
+              <Button asChild className="h-full min-h-14">
+                <Link href="/pricing">
+                  <CreditCard className="size-4" />
+                  Upgrade
+                </Link>
+              </Button>
             </div>
           </div>
 
-          <div className='grid gap-6 lg:grid-cols-[390px_1fr]'>
-            <Card className='h-fit'>
-              <CardHeader>
-                <CardTitle className='text-2xl font-black'>Create</CardTitle>
-                <CardDescription>
-                  One credit generates 3 thumbnail directions.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className='space-y-5'>
-                <div className='space-y-2'>
-                  <div className='flex items-center justify-between'>
-                    <label className='text-sm font-bold'>Reference image</label>
-                    {headshotUrl && (
-                      <span className='text-xs font-semibold text-primary'>
-                        Uploaded
-                      </span>
-                    )}
-                  </div>
-                  <div className='relative aspect-[4/3] overflow-hidden rounded-lg border-2 border-dashed bg-surface transition-colors hover:border-primary/50 hover:bg-secondary/50'>
-                    {headshotUrl ? (
-                      <img
-                        src={headshotUrl}
-                        alt='Uploaded headshot reference'
-                        className='h-full w-full object-cover'
-                      />
-                    ) : (
-                      <div className='flex h-full flex-col items-center justify-center p-6 text-center'>
-                        {uploading ? (
-                          <>
-                            <Loader2 className='mb-3 size-8 animate-spin text-primary' />
-                            <p className='text-sm font-semibold'>
-                              Uploading image...
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <Upload className='mb-3 size-8 text-primary' />
-                            <p className='text-sm font-bold'>
-                              Drop in a clear headshot
-                            </p>
-                            <p className='mt-1 text-xs text-muted-foreground'>
-                              PNG, JPG, or WEBP under 5MB
-                            </p>
-                          </>
-                        )}
-                      </div>
-                    )}
-                    <input
-                      type='file'
-                      className='absolute inset-0 cursor-pointer opacity-0'
-                      onChange={handleFileUpload}
-                      disabled={uploading}
-                      accept='image/*'
-                    />
-                  </div>
-                  {uploadError && (
-                    <p className='flex items-center gap-2 text-sm font-medium text-destructive'>
-                      <AlertCircle className='size-4' />
-                      {uploadError}
-                    </p>
-                  )}
-                </div>
-
-                <div className='space-y-2'>
-                  <label className='text-sm font-bold'>Video concept</label>
-                  <Input
-                    placeholder='Cyberpunk founder revealing an AI workflow'
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                  />
-                  <p className='text-xs text-muted-foreground'>
-                    Write the scene, mood, topic, or viewer hook.
-                  </p>
-                </div>
-
-                {credits < 1 && (
-                  <div className='rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm font-medium text-destructive'>
-                    Insufficient credits. Upgrade your plan to continue
-                    generating.
-                  </div>
-                )}
-                {createError && (
-                  <div className='rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm font-medium text-destructive'>
-                    {createError}
-                  </div>
-                )}
-
-                <Button
-                  className='w-full'
-                  onClick={createJob}
-                  disabled={!canGenerate}
-                >
-                  {creating ? (
-                    <>
-                      <Loader2 className='size-4 animate-spin' />
-                      Starting generation...
-                    </>
-                  ) : (
-                    <>
-                      <WandSparkles className='size-4' />
-                      Generate 3 variants
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <section className='space-y-5'>
-              <div className='flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
-                <div>
-                  <h2 className='text-2xl font-black tracking-tight'>
-                    Recent generations
-                  </h2>
-                  <p className='text-sm text-muted-foreground'>
-                    Finished thumbnails stay available from your generation
-                    history.
-                  </p>
-                </div>
+          {credits < 1 && (
+            <Alert className="mb-6 flex items-start gap-3 border-destructive/20 bg-destructive/5 text-destructive">
+              <AlertCircle className="mt-0.5 size-5 shrink-0" />
+              <div>
+                <p className="font-black">You are out of credits.</p>
+                <p className="text-sm">Upgrade to Pro or Max to keep generating thumbnail sets.</p>
               </div>
+            </Alert>
+          )}
 
-              {loading ? (
-                <Card className='border-dashed'>
-                  <CardContent className='flex min-h-72 flex-col items-center justify-center py-12 text-center'>
-                    <Loader2 className='mb-4 size-10 animate-spin text-primary' />
-                    <p className='font-semibold'>
-                      Loading your studio history...
-                    </p>
-                  </CardContent>
-                </Card>
-              ) : jobs.length === 0 ? (
-                <Card className='border-dashed bg-card/80'>
-                  <CardContent className='flex min-h-72 flex-col items-center justify-center py-12 text-center'>
-                    <div className='mb-4 flex size-14 items-center justify-center rounded-md bg-secondary text-primary'>
-                      <ImageIcon className='size-7' />
-                    </div>
-                    <h3 className='text-xl font-black'>No thumbnails yet</h3>
-                    <p className='mt-2 max-w-md text-muted-foreground'>
-                      Upload a headshot and describe a video idea to create your
-                      first set of thumbnail variants.
-                    </p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <div className='space-y-5'>
-                  {jobs.map((job) => (
-                    <Card key={job.id} className='overflow-hidden'>
-                      <CardHeader className='border-b bg-card pb-5'>
-                        <div className='flex gap-4'>
-                          <img
-                            src={job.headshot_url}
-                            alt='Reference'
-                            className='size-14 rounded-md border object-cover'
-                          />
-                          <div className='min-w-0 flex-1'>
-                            <div className='mb-2 flex flex-wrap items-center gap-2'>
-                              <span
-                                className={`rounded-md border px-2 py-1 text-xs font-bold ${statusClass(job.status)}`}
-                              >
-                                {labelForStatus(job.status)}
-                              </span>
-                              <span className='text-xs font-semibold text-muted-foreground'>
-                                {job.thumbnails.length ||
-                                  job.num_thumbnails ||
-                                  3}{" "}
-                                variants
-                              </span>
-                            </div>
-                            <CardTitle className='line-clamp-2 text-lg font-black leading-6'>
-                              {job.prompt}
-                            </CardTitle>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className='p-4 md:p-5'>
-                        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-                          {job.thumbnails.map((thumb) => (
-                            <div key={thumb.id} className='space-y-2'>
-                              <div className='group relative aspect-video overflow-hidden rounded-lg border bg-surface'>
-                                {thumb.status === "uploaded" && thumb.url ? (
-                                  <>
-                                    <img
-                                      src={thumb.url}
-                                      alt={thumb.style_name}
-                                      className='h-full w-full object-cover'
-                                    />
-                                    <div className='absolute inset-0 flex items-center justify-center bg-slate-950/65 opacity-0 transition-opacity group-hover:opacity-100'>
-                                      <Button
-                                        variant='secondary'
-                                        size='sm'
-                                        asChild
-                                      >
-                                        <a
-                                          href={thumb.url}
-                                          target='_blank'
-                                          rel='noopener noreferrer'
-                                        >
-                                          <Download className='size-4' />
-                                          Download
-                                        </a>
-                                      </Button>
-                                    </div>
-                                  </>
-                                ) : thumb.status === "failed" ? (
-                                  <div className='flex h-full flex-col items-center justify-center p-4 text-center'>
-                                    <AlertCircle className='mb-2 size-7 text-destructive' />
-                                    <p className='text-xs font-black uppercase text-destructive'>
-                                      Failed
-                                    </p>
-                                    {thumb.error_message && (
-                                      <p className='mt-1 line-clamp-2 text-xs text-muted-foreground'>
-                                        {thumb.error_message}
-                                      </p>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <div className='flex h-full flex-col items-center justify-center p-4 text-center'>
-                                    <Loader2 className='mb-2 size-7 animate-spin text-primary' />
-                                    <p className='text-xs font-black uppercase text-muted-foreground'>
-                                      Processing
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                              <div className='flex items-center justify-between gap-2 px-1'>
-                                <span className='truncate text-sm font-bold capitalize'>
-                                  {thumb.style_name || "Variant"}
-                                </span>
-                                <span
-                                  className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${statusClass(thumb.status)}`}
-                                >
-                                  {thumb.status === "uploaded" && (
-                                    <CheckCircle2 className='mr-1 inline size-3' />
-                                  )}
-                                  {labelForStatus(thumb.status)}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+          <div className="grid gap-6 xl:grid-cols-[430px_1fr]">
+            <StudioBriefForm
+              brief={brief}
+              styles={styles}
+              credits={credits}
+              creating={creating}
+              uploading={uploading}
+              uploadError={uploadError}
+              createError={createError}
+              onBriefChange={setBrief}
+              onUpload={handleFileUpload}
+              onSubmit={createJob}
+            />
+
+            <section className="space-y-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-sm font-black uppercase tracking-[0.18em] text-primary">Review queue</p>
+                  <h2 className="mt-1 text-2xl font-black tracking-tight">Recent generations</h2>
                 </div>
-              )}
+                <Badge variant="secondary">
+                  <ImagePlus className="size-3.5" />
+                  {jobs.length} sets
+                </Badge>
+              </div>
+              <GenerationQueue jobs={jobs} loading={loading} onDelete={deleteJob} />
             </section>
           </div>
         </div>

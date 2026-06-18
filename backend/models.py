@@ -5,6 +5,7 @@ from uuid import uuid4
 
 
 from sqlmodel import Field, SQLModel, Relationship
+from sqlalchemy import Column, JSON
 
 
 class UserRole(str, Enum):
@@ -41,6 +42,10 @@ class User(SQLModel, table=True):
     age: Optional[int] = Field(default=None, ge=0)
     role: UserRole = Field(default=UserRole.USER)
     credits: int = Field(default=2, ge=0)
+    stripe_customer_id: Optional[str] = Field(default=None, index=True)
+    subscription_status: Optional[str] = Field(default=None)
+    plan_name: str = Field(default="free")
+    credit_entitlement: int = Field(default=2, ge=0)
     created_at: datetime = Field(default_factory=_now)
 
     jobs: List["Job"] = Relationship(back_populates="user")
@@ -63,6 +68,13 @@ class Job(SQLModel, table=True):
     id: str = Field(default_factory= _uuid, primary_key=True)
     user_id: str = Field(foreign_key="user.id", index=True)
     prompt: str = Field(default="")
+    topic: str = Field(default="")
+    title_text: Optional[str] = Field(default=None)
+    audience: Optional[str] = Field(default=None)
+    emotion: Optional[str] = Field(default=None)
+    color_mood: Optional[str] = Field(default=None)
+    platform: str = Field(default="youtube")
+    selected_styles: List[str] = Field(default_factory=list, sa_column=Column(JSON))
     num_thumbnails: int = Field(default=1, ge=1, le=10)
     headshot_url: str = Field(default="")
     status: JobStatus = Field(default=JobStatus.PENDING)

@@ -1,35 +1,37 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useAuth } from '@/hooks/use-auth';
-import { Button } from '@/components/ui/button';
+import Link from "next/link";
+import { CreditCard, LayoutDashboard, LogOut, Sparkles, User } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { CreditMeter } from "@/components/credit-meter";
+import { useAuth } from "@/hooks/use-auth";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { CreditCard, LayoutDashboard, LogOut, Sparkles, User } from 'lucide-react';
+} from "@/components/ui/dropdown-menu";
 
 export function Navbar() {
   const { user, logout } = useAuth();
 
   return (
-    <nav className="sticky top-0 z-40 border-b bg-background/82 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
+    <nav className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-xl supports-[backdrop-filter]:bg-background/76">
       <div className="container mx-auto flex min-h-16 items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-7">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-panel">
-              <Sparkles className="size-4" />
+            <span className="flex size-10 items-center justify-center rounded-md bg-ink text-white shadow-panel">
+              <Sparkles className="size-5 text-accent" />
             </span>
             <span className="text-lg font-black tracking-tight text-foreground">ThumbnailAI</span>
           </Link>
           <div className="hidden items-center gap-1 md:flex">
-            <Link href="/pricing" className="rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+            <Link href="/pricing" className="rounded-md px-3 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
               Pricing
             </Link>
             {user && (
-              <Link href="/dashboard" className="rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+              <Link href="/dashboard" className="rounded-md px-3 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 Studio
               </Link>
             )}
@@ -39,24 +41,23 @@ export function Navbar() {
         <div className="flex items-center gap-2 sm:gap-3">
           {user ? (
             <>
-              <div className="hidden items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-sm sm:flex">
-                <CreditCard className="size-4 text-primary" />
-                <span className="text-sm font-semibold text-foreground">{user.credits} credits</span>
+              <div className="hidden sm:block">
+                <CreditMeter credits={user.credits} planName={user.plan_name} />
               </div>
-              <Button asChild className="hidden sm:inline-flex">
+              <Button asChild className="hidden md:inline-flex">
                 <Link href="/dashboard">Open Studio</Link>
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="rounded-md">
+                  <Button variant="outline" size="icon">
                     <User className="size-5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" className="w-60">
                   <div className="px-2 py-2">
-                    <p className="truncate text-sm font-semibold">{user.username}</p>
+                    <p className="truncate text-sm font-black">{user.username}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                    <p className="mt-1 text-xs font-semibold text-primary sm:hidden">{user.credits} credits available</p>
+                    <p className="mt-1 text-xs font-bold text-primary sm:hidden">{user.credits} credits available</p>
                   </div>
                   <DropdownMenuItem asChild>
                     <Link href="/dashboard" className="flex items-center gap-2">

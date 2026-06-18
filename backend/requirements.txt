@@ -11,3 +11,5 @@ passlib[bcrypt]==1.7.4
 bcrypt==4.2.0
 email-validator==2.2.0
 psycopg2-binary==2.9.10
+stripe==12.2.0
+pytest==8.4.2

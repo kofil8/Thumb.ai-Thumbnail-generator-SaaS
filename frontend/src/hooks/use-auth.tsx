@@ -10,6 +10,10 @@ interface User {
   email: string;
   role: string;
   credits: number;
+  stripe_customer_id?: string | null;
+  subscription_status?: string | null;
+  plan_name: string;
+  credit_entitlement: number;
 }
 
 interface AuthContextType {

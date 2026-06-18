@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ThumbnailAI - AI Thumbnail Studio",
-  description: "Generate polished creator thumbnails with an AI-powered studio workflow.",
+  title: "ThumbnailAI - AI YouTube Thumbnail Studio",
+  description: "Create AI-generated YouTube thumbnail sets from a creator brief, reference image, and visual style directions.",
 };
 
 export default function RootLayout({

@@ -10,12 +10,34 @@ from services.imagekit_service import upload_file
 logger = logging.getLogger(__name__)
 
 
-STYLES = {
-    "bold_dramatic": "Create a bold and dramatic thumbnail for YouTube that captures attention with striking visuals and a powerful composition.",
-    "minimalistic": "Design a minimalistic thumbnail for YouTube that uses clean lines, simple shapes, and a limited color palette to create an elegant and modern look.",
-    "vibrant_energetic": "Craft a vibrant and energetic thumbnail for YouTube that bursts with color and dynamic elements to convey excitement and enthusiasm.",
-    "clean_minimal": "Generate a clean and minimal thumbnail for YouTube that focuses on simplicity and clarity, using ample white space and a straightforward design to effectively communicate the content."
+STYLE_CATALOG = {
+    "bold_dramatic": {
+        "display_name": "Bold Dramatic",
+        "preview_label": "High contrast hook",
+        "description": "Striking face crop, heavy contrast, and launch-day visual impact.",
+        "prompt": "Create a bold and dramatic thumbnail for YouTube that captures attention with striking visuals and a powerful composition.",
+    },
+    "minimalistic": {
+        "display_name": "Minimalistic",
+        "preview_label": "Clean premium read",
+        "description": "Simple shapes, restrained color, and strong whitespace for a premium look.",
+        "prompt": "Design a minimalistic thumbnail for YouTube that uses clean lines, simple shapes, and a limited color palette to create an elegant and modern look.",
+    },
+    "vibrant_energetic": {
+        "display_name": "Vibrant Energetic",
+        "preview_label": "Color punch",
+        "description": "Saturated colors, movement, and expressive composition for fast mobile scanning.",
+        "prompt": "Craft a vibrant and energetic thumbnail for YouTube that bursts with color and dynamic elements to convey excitement and enthusiasm.",
+    },
+    "clean_minimal": {
+        "display_name": "Clean Minimal",
+        "preview_label": "Sharp creator edit",
+        "description": "Clear subject focus, minimal clutter, and readable title space.",
+        "prompt": "Generate a clean and minimal thumbnail for YouTube that focuses on simplicity and clarity, using ample white space and a straightforward design to effectively communicate the content.",
+    },
 }
+
+STYLES = {key: value["prompt"] for key, value in STYLE_CATALOG.items()}
 
 
 STYLE_ORDER = ["bold_dramatic", "minimalistic", "vibrant_energetic", "clean_minimal"]
